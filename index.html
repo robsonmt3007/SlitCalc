@@ -23,7 +23,7 @@
     <div class="w-10 h-10 rounded-lg bg-amber-500 flex items-center justify-center font-bold text-slate-900 text-lg">Ø</div>
     <div>
       <h1 class="font-semibold text-lg leading-tight">Diâmetro de Bobina</h1>
-      <p class="text-slate-400 text-xs">Diâmetro de corte e diâmetro externo por peso de rolo</p>
+      <p class="text-slate-400 text-xs">Diâmetro final por peso de rolo</p>
     </div>
   </div>
 </header>\n<main class="max-w-5xl mx-auto px-4 py-6 space-y-6">\n  <section class="bg-white rounded-xl shadow-sm p-5 no-print">
@@ -79,13 +79,17 @@
   </section>\n  <section class="bg-slate-900 text-white rounded-xl shadow p-6">
     <div class="grid grid-cols-1 md:grid-cols-3 gap-6 items-center">
       <div class="md:col-span-1">
-        <p class="text-slate-400 text-xs uppercase tracking-wide">Diâmetro de corte</p>
+        <p class="text-slate-400 text-xs uppercase tracking-wide">Diâmetro final</p>
         <p class="text-5xl font-bold text-amber-400 leading-none mt-1">
-          <span id="dcortePrincipal">—</span><span class="text-2xl font-medium text-amber-200 ml-1">mm</span>
+          <span id="paredePrincipal">—</span><span class="text-2xl font-medium text-amber-200 ml-1">mm</span>
         </p>
-        <p class="text-slate-400 text-xs uppercase tracking-wide mt-4">Diâmetro externo teórico</p>
+        <p class="text-slate-400 text-xs uppercase tracking-wide mt-4">Diâmetro externo do rolo</p>
         <p class="text-3xl font-semibold text-white leading-none mt-1">
           <span id="dextPrincipal">—</span><span class="text-xl font-medium text-slate-300 ml-1">mm</span>
+        </p>
+        <p class="text-slate-400 text-xs uppercase tracking-wide mt-3">Diâmetro de corte</p>
+        <p class="text-xl font-medium text-slate-300 leading-none mt-1">
+          <span id="dcortePrincipal">—</span><span class="text-base text-slate-400 ml-1">mm</span>
         </p>
         <p id="dextPol" class="text-slate-400 text-sm mt-2">—</p>
       </div>
@@ -123,7 +127,7 @@
             <th class="text-right px-5 py-2 font-medium">Ø ext. teórico (mm)</th>
             <th class="text-right px-5 py-2 font-medium">Ø ext. (pol)</th>
             <th class="text-right px-5 py-2 font-medium">Peso real (kg)</th>
-            <th class="text-right px-5 py-2 font-medium">Parede (mm)</th>
+            <th class="text-right px-5 py-2 font-medium">Diâmetro final (mm)</th>
             <th class="text-right px-5 py-2 font-medium">Comprimento (m)</th>
           </tr>
         </thead>
@@ -138,8 +142,8 @@
     O <strong>diâmetro de corte</strong> é onde a tira deve ser cortada para garantir o peso pedido. Nos rolos comuns
     ele é o Ø<sub>ext</sub> arredondado para cima em mm inteiros; no <strong>último rolo</strong>, com a opção de peso
     exato ligada, é o próprio Ø<sub>ext</sub> teórico, sem arredondar. O <strong>peso real</strong> é o que o rolo terá
-    nesse diâmetro. A coluna <strong>Parede</strong> traz (Ø<sub>corte</sub> − Ø<sub>núcleo</sub>) / 2 e o número
-    aproximado de camadas de chapa — serve de conferência do bobinamento, não entra no cálculo.
+    nesse diâmetro. A coluna e o destaque <strong>Diâmetro final</strong> trazem a parede do rolo:
+    (Ø<sub>corte</sub> − Ø<sub>núcleo</sub>) / 2, com o número aproximado de voltas de chapa ao lado.
     Comprimento de tira: C = m / (ρ·L·e).
   </p>\n</main>\n<script>
 const G_IN = 25.4;
@@ -177,8 +181,27 @@ function calcComp(m, largura, esp) {
   return m / (rho * largura * esp) / 1000;    // metros
 }
 
+const fmtCache = {};
+function nf(d) {
+  if (!fmtCache[d]) {
+    fmtCache[d] = new Intl.NumberFormat('pt-BR', {
+      minimumFractionDigits: d,
+      maximumFractionDigits: d
+    });
+  }
+  return fmtCache[d];
+}
+
+// Formata sempre com arredondamento de `d` casas, separador de milhares '.' e decimal ','
 function fmt(v, d = 1) {
-  return v === null || isNaN(v) ? '—' : v.toFixed(d);
+  if (v === null || v === undefined || isNaN(v)) return '—';
+  return nf(d).format(v);
+}
+
+// Inteiro com separador de milhares (contagens, pesos fechados)
+function fmtInt(v) {
+  if (v === null || v === undefined || isNaN(v)) return '—';
+  return nf(0).format(v);
 }
 
 function aviso(msg) {
@@ -213,7 +236,7 @@ function calcular() {
   aviso('');
 
   const n = Math.ceil(pedido / porRolo - 1e-9);
-  const pesoUltimo = +(pedido - porRolo * (n - 1)).toFixed(3);
+  const pesoUltimo = Math.round((pedido - porRolo * (n - 1)) * 1000) / 1000;
   const modoExato = $('ultimoExato').checked && n > 1;
 
   let pesoTotalReal = 0;
@@ -245,8 +268,8 @@ function calcular() {
       '<td class="px-5 py-2 text-right text-slate-400">' + fmt(dTeo, 1) + '</td>' +
       '<td class="px-5 py-2 text-right text-slate-500">' + fmt(dTeo / G_IN, 2) + '</td>' +
       '<td class="px-5 py-2 text-right">' + fmt(mReal, 1) + '</td>' +
-      '<td class="px-5 py-2 text-right text-slate-600">' + fmt(parede, 2) +
-        '<span class="text-xs text-slate-400"> · ' + fmt(camadas, 0) + ' cam.</span></td>' +
+      '<td class="px-5 py-2 text-right font-semibold text-slate-900">' + fmt(parede, 2) +
+        '<span class="text-xs text-slate-400"> · ' + fmt(camadas, 0) + ' voltas.</span></td>' +
       '<td class="px-5 py-2 text-right text-slate-500">' + fmt(c, 0) + '</td>';
     corpo.appendChild(tr);
   }
@@ -255,7 +278,7 @@ function calcular() {
   if (modoExato) {
     nota.innerHTML = 'O último rolo sai com o peso exato de <strong>' + fmt(pesoUltimo, 1) +
       ' kg</strong>, cortado em <strong>' + fmt(calcDiam(pesoUltimo, largura, dnuc), 1) +
-      ' mm</strong> (diâmetro teórico, sem arredondar). Os ' + (n - 1) +
+      ' mm</strong> (diâmetro teórico, sem arredondar). Os ' + fmtInt(n - 1) +
       ' rolos anteriores têm o corte fechado em mm inteiro e somam <strong>' + fmt(sobra, 1) +
       ' kg</strong> acima do pedido. Parede do último rolo: <strong>' + fmt((calcDiam(pesoUltimo, largura, dnuc) - dnuc) / 2, 2) + ' mm</strong>.';
     nota.classList.remove('hidden');
@@ -267,12 +290,12 @@ function calcular() {
     '<tr>' +
       '<td class="px-5 py-3">Total</td>' +
       '<td class="px-5 py-3 text-right">' + fmt(pedido, 0) + ' kg</td>' +
-      '<td class="px-5 py-3 text-right">' + n + ' rolo(s)</td>' +
+      '<td class="px-5 py-3 text-right">' + fmtInt(n) + ' rolo(s)</td>' +
       '<td class="px-5 py-3"></td>' +
       '<td class="px-5 py-3"></td>' +
       '<td class="px-5 py-3"></td>' +
       '<td class="px-5 py-3 text-right">' + fmt(pesoTotalReal, 1) + ' kg</td>' +
-      '<td class="px-5 py-3"></td>' +
+      '<td class="px-5 py-3 text-right">' + fmt((calcDiam(pedido, largura, dnuc) - dnuc) / 2, 2) + '</td>' +
       '<td class="px-5 py-3 text-right">' + fmt(calcComp(pedido, largura, esp), 0) + ' m</td>' +
     '</tr>';
 
@@ -283,7 +306,7 @@ function calcular() {
   $('dextPol').textContent = dPrinc
     ? fmt(dPrinc / G_IN, 2) + ' pol teórico  ·  núcleo ' + fmt(dnuc, 0) + ' mm  ×  tira ' + fmt(largura, 0) + ' mm'
     : '—';
-  $('nRolos').textContent = n;
+  $('nRolos').textContent = fmtInt(n);
   $('pesoUltimo').textContent = fmt(pesoUltimo, 0) + ' kg';
   $('pesoTotal').textContent = fmt(pesoTotalReal, 0) + ' kg';
   $('dcorteUnico').textContent = fmt(diagCorte(pedido, largura, dnuc), 0) + ' mm';
@@ -292,6 +315,7 @@ function calcular() {
 function zerar() {
   $('notaUltimo').classList.add('hidden');
   $('dcortePrincipal').textContent = '—';
+  $('paredePrincipal').textContent = '—';
   $('dextPrincipal').textContent = '—';
   $('dextPol').textContent = '—';
   $('nRolos').textContent = '—';
